@@ -472,12 +472,12 @@
 
 // --- Firebase Configuration & Offline Firestore Sync ---
 const firebaseConfig = {
-  apiKey: "AIzaSyD2o2yWG-XvN4nOFPlPsvJkn2_Ky7CYOSk",
-  authDomain: "masayef-pro.firebaseapp.com",
-  projectId: "masayef-pro",
-  storageBucket: "masayef-pro.firebasestorage.app",
-  messagingSenderId: "161492789080",
-  appId: "1:161492789080:web:362529c034c50e4ba0a72d"
+  apiKey: "",
+  authDomain: "",
+  projectId: "",
+  storageBucket: "",
+  messagingSenderId: "",
+  appId: ""
 };
 
 let fbDb = null;
