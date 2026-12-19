@@ -1,0 +1,44 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // لازم حساب Google بإيميل متحقق منه
+    function isSignedIn() {
+      return request.auth != null
+        && request.auth.token.email != null
+        && request.auth.token.email_verified == true;
+    }
+
+    function userEmail() {
+      return request.auth.token.email.lower();
+    }
+
+    // المالك: ثابت هنا، ومحدش يقدر يغيّره من التطبيق
+    function isOwner() {
+      return isSignedIn() && userEmail() == 'ggargabela@gmail.com';
+    }
+
+    // المسموح لهم: المالك + الإيميلات المسجلة في config/access
+    function isAllowed() {
+      return isOwner()
+        || (isSignedIn()
+            && userEmail() in get(/databases/$(database)/documents/config/access).data.allowed);
+    }
+
+    // قائمة الإيميلات: القراءة للمسموح لهم، والتعديل للمالك فقط
+    match /config/access {
+      allow read: if isAllowed();
+      allow write: if isOwner();
+    }
+
+    // بيانات الشغل: للمسموح لهم فقط
+    match /workspaces/{docId} {
+      allow read, write: if isAllowed();
+    }
+
+    // أي مسار تاني مقفول
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

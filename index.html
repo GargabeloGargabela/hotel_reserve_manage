@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#0f766e" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>مصايف برو | نظام إدارة حجوزات الفنادق والعمولات (أوفلاين)</title>
+  <link rel="manifest" href="manifest.json" />
+  <link rel="stylesheet" href="css/styles.css" />
+</head>
+<body>
+  <!-- Google Sign-In Gate -->
+  <div id="auth-gate" style="display:none; position:fixed; inset:0; background:linear-gradient(135deg,#0f172a,#0f766e); z-index:999; align-items:center; justify-content:center; padding:20px;">
+    <div style="background:#fff; border-radius:16px; max-width:400px; width:100%; padding:28px 24px; text-align:center; box-shadow:0 20px 40px rgba(0,0,0,0.25);">
+      <div style="width:60px; height:60px; border-radius:14px; background:#0f766e; color:#fff; font-size:28px; font-weight:800; display:flex; align-items:center; justify-content:center; margin:0 auto 14px;">م</div>
+      <h2 style="font-size:20px; color:#0f172a; margin-bottom:6px;">مصايف برو</h2>
+      <p style="font-size:13px; color:#64748b; margin-bottom:20px;">سجّل الدخول بحساب Google المصرح له لمزامنة الحجوزات والعمل أوفلاين</p>
+      <button id="btn-google-signin" class="btn btn-primary" style="width:100%; padding:12px; font-size:14px; justify-content:center;">
+        تسجيل الدخول بحساب Google
+      </button>
+      <p id="auth-error-msg" style="color:#dc2626; font-size:12px; margin-top:12px; display:none;"></p>
+    </div>
+  </div>
+
+  <div class="sidebar-overlay" id="sidebar-overlay"></div>
+  <div class="app-shell">
+    <!-- Sidebar -->
+    <aside class="sidebar" id="sidebar">
+      <div class="brand-box">
+        <div class="brand-logo" id="sidebar-logo-box">م</div>
+        <div class="brand-info">
+          <h1 id="sidebar-company-name">مصايف برو</h1>
+          <span><i class="offline-dot"></i> أوفلاين • جهاز محلي</span>
+        </div>
+      </div>
+
+      <nav class="nav-list" id="nav-list">
+        <button class="nav-item active" data-tab="dashboard">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+          لوحة التحكم
+        </button>
+        <button class="nav-item" data-tab="bookings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7v11a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>
+          الحجوزات والتحصيل
+        </button>
+        <button class="nav-item" data-tab="hotels">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16"/><path d="M9 7h2m2 0h2M9 11h2m2 0h2M9 15h6"/></svg>
+          الفنادق والقرى
+        </button>
+        <button class="nav-item" data-tab="suppliers">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-4"/></svg>
+          المتعاقدين والتوريدات
+        </button>
+        <button class="nav-item" data-tab="sales">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+          تيم السيلز والعمولات
+        </button>
+        <button class="nav-item" data-tab="customers">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+          العملاء وحملات واتساب
+        </button>
+        <button class="nav-item" data-tab="settings">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+          الإعدادات واللوجو والنسخ
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div id="storage-status">التخزين المحلي: نشط (IndexedDB)</div>
+        <div id="auth-user-bar" style="margin-top:8px; display:none; align-items:center; justify-content:space-between; gap:6px;">
+          <span id="auth-user-email" style="font-size:11px; color:#cbd5e1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;"></span>
+          <button id="btn-google-signout" class="btn btn-secondary btn-xs" style="padding:3px 7px; font-size:10px;">خروج</button>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Main Area -->
+    <main class="main-area">
+      <header class="topbar">
+        <div class="topbar-right">
+          <button class="menu-toggle" id="menu-toggle" aria-label="القائمة">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+          </button>
+          <h2 class="page-title" id="page-title">لوحة التحكم</h2>
+        </div>
+        <div class="topbar-actions">
+          <button class="btn btn-primary" id="btn-new-booking-top">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+            حجز جديد
+          </button>
+        </div>
+      </header>
+
+      <div class="content" style="padding-bottom:0;" id="backup-banner-wrap"></div>
+      <div class="content" id="app-content">
+        <!-- Dynamic Content Rendered Here -->
+      </div>
+    </main>
+  </div>
+
+  <!-- Mobile Bottom Navigation -->
+  <nav class="mobile-bottom-nav" id="mobile-bottom-nav" aria-label="التنقل السريع">
+    <button class="mob-nav-item active" data-tab="dashboard">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/></svg>
+      <span>الرئيسية</span>
+    </button>
+    <button class="mob-nav-item" data-tab="bookings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7v11a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V7"/><path d="M16 3v4M8 3v4M3 11h18"/></svg>
+      <span>الحجوزات</span>
+    </button>
+    <button class="mob-nav-item" data-tab="hotels">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18"/><path d="M5 21V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v16"/><path d="M9 7h2m2 0h2M9 11h2m2 0h2M9 15h6"/></svg>
+      <span>الفنادق</span>
+    </button>
+    <button class="mob-nav-item" data-tab="suppliers">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21h18M5 21V7l8-4v18M19 21V11l-6-4"/></svg>
+      <span>المتعاقدين</span>
+    </button>
+    <button class="mob-nav-item" data-tab="sales">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      <span>السيلز</span>
+    </button>
+    <button class="mob-nav-item" data-tab="customers">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+      <span>العملاء</span>
+    </button>
+    <button class="mob-nav-item" data-tab="settings">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      <span>الإعدادات</span>
+    </button>
+  </nav>
+
+  <!-- Booking Modal -->
+  <div class="modal-backdrop" id="modal-booking">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3 id="booking-modal-title">إضافة حجز جديد</h3>
+        <button class="modal-close" data-close="modal-booking">&times;</button>
+      </div>
+      <form id="booking-form">
+        <div class="modal-body">
+          <input type="hidden" id="b-id" />
+          <div class="form-grid">
+            <div class="form-group">
+              <label>اسم العميل *</label>
+              <input type="text" id="b-cust-name" required placeholder="مثال: أحمد محمود" />
+            </div>
+            <div class="form-group">
+              <label>رقم الموبايل (واتساب) *</label>
+              <input type="tel" id="b-cust-phone" required placeholder="01012345678" />
+            </div>
+            <div class="form-group">
+              <label>اسم الفندق / القرية *</label>
+              <select id="b-hotel" required></select>
+            </div>
+            <div class="form-group">
+              <label>نوع الغرفة / الباكدج</label>
+              <input type="text" id="b-room" placeholder="مثال: غرفة دبل شاملة الإفطار والعشاء" />
+            </div>
+            <div class="form-group">
+              <label>تاريخ الدخول (Check-in) *</label>
+              <input type="date" id="b-checkin" required />
+            </div>
+            <div class="form-group">
+              <label>تاريخ الخروج (Check-out) *</label>
+              <input type="date" id="b-checkout" required />
+            </div>
+            <div class="form-group">
+              <label>المتعاقد / المورد *</label>
+              <select id="b-supplier" required></select>
+            </div>
+            <div class="form-group">
+              <label>البائع (صاحب العمولة) *</label>
+              <select id="b-seller" required></select>
+            </div>
+            <div class="form-group">
+              <label>سعر البيع للعميل (ج.م) *</label>
+              <input type="number" id="b-sell-price" min="0" step="1" required placeholder="10000" />
+            </div>
+            <div class="form-group">
+              <label>تكلفة التوريد للمتعاقد (ج.م) *</label>
+              <input type="number" id="b-cost-price" min="0" step="1" required placeholder="8500" />
+            </div>
+            <div class="form-group">
+              <label>حالة الحجز</label>
+              <select id="b-status">
+                <option value="confirmed">مؤكد</option>
+                <option value="pending">مبدئي</option>
+                <option value="checked_in">تم التسكين</option>
+                <option value="cancelled">ملغي</option>
+              </select>
+            </div>
+            <div class="form-group" id="b-init-pay-wrap">
+              <label>دفعة أولى / عربون الآن (ج.م)</label>
+              <input type="number" id="b-init-pay" min="0" step="1" value="0" />
+            </div>
+            <div class="form-group" id="b-init-method-wrap">
+              <label>قناة استلام العربون</label>
+              <select id="b-init-method">
+                <option value="owner_instapay">إنستاباي لتيمو</option>
+                <option value="owner_wallet">محفظة إلكترونية لتيمو</option>
+                <option value="owner_cash">كاش مع تيمو</option>
+                <option value="direct_supplier_bank">تحويل بنكي مباشر للمتعاقد</option>
+              </select>
+            </div>
+            <div class="form-group full">
+              <label>ملاحظات</label>
+              <textarea id="b-notes" rows="2" placeholder="أي طلبات خاصة للعميل أو تفاصيل الغرفة..."></textarea>
+            </div>
+          </div>
+
+          <div class="calc-preview" id="b-calc-preview">
+            <div>إجمالي العمولة: <strong id="prev-comm">0 ج.م</strong></div>
+            <div>نصيب تيمو: <strong id="prev-owner-comm">0 ج.م</strong></div>
+            <div>نصيب السيلز: <strong id="prev-rep-comm">0 ج.م</strong></div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close="modal-booking">إلغاء</button>
+          <button type="submit" class="btn btn-primary">حفظ الحجز</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Add Payment to Booking Modal -->
+  <div class="modal-backdrop" id="modal-payment">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3>تسجيل دفعة من العميل</h3>
+        <button class="modal-close" data-close="modal-payment">&times;</button>
+      </div>
+      <form id="payment-form">
+        <div class="modal-body">
+          <input type="hidden" id="p-booking-id" />
+          <p id="p-booking-info" style="font-size:13px; color:var(--text-muted); margin-bottom:12px;"></p>
+          <div class="form-grid" style="grid-template-columns:1fr;">
+            <div class="form-group">
+              <label>المبلغ (ج.م) *</label>
+              <input type="number" id="p-amount" min="1" step="1" required />
+            </div>
+            <div class="form-group">
+              <label>طريقة / قناة الاستلام *</label>
+              <select id="p-method" required>
+                <option value="owner_instapay">إنستاباي لتيمو</option>
+                <option value="owner_wallet">محفظة إلكترونية لتيمو</option>
+                <option value="owner_cash">كاش مع تيمو</option>
+                <option value="direct_supplier_bank">تحويل بنكي مباشر للشركة المتعاقدة</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>التاريخ *</label>
+              <input type="date" id="p-date" required />
+            </div>
+            <div class="form-group">
+              <label>ملاحظة / رقم مرجعي</label>
+              <input type="text" id="p-note" placeholder="مثال: رقم عملية إنستاباي" />
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close="modal-payment">إلغاء</button>
+          <button type="submit" class="btn btn-success">تسجيل الدفعة</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Supplier Modal -->
+  <div class="modal-backdrop" id="modal-supplier">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3 id="sup-modal-title">إضافة متعاقد / مورد فنادق</h3>
+        <button class="modal-close" data-close="modal-supplier">&times;</button>
+      </div>
+      <form id="supplier-form">
+        <div class="modal-body">
+          <input type="hidden" id="sup-id" />
+          <div class="form-grid" style="grid-template-columns:1fr;">
+            <div class="form-group">
+              <label>اسم المتعاقد / الشركة *</label>
+              <input type="text" id="sup-name" required placeholder="مثال: شركة النيل للسياحة" />
+            </div>
+            <div class="form-group">
+              <label>رقم الموبايل</label>
+              <input type="tel" id="sup-phone" placeholder="010..." />
+            </div>
+            <div class="form-group">
+              <label>بيانات الحساب البنكي / إنستاباي</label>
+              <input type="text" id="sup-bank" placeholder="رقم حساب أو عنوان إنستاباي" />
+            </div>
+            <div class="form-group">
+              <label>الفنادق التي يغطيها</label>
+              <input type="text" id="sup-hotels" placeholder="شرم الشيخ، الغردقة..." />
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close="modal-supplier">إلغاء</button>
+          <button type="submit" class="btn btn-primary">حفظ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Supplier Settlement Modal -->
+  <div class="modal-backdrop" id="modal-settlement">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3>تسجيل توريد / تسوية للمتعاقد</h3>
+        <button class="modal-close" data-close="modal-settlement">&times;</button>
+      </div>
+      <form id="settlement-form">
+        <div class="modal-body">
+          <input type="hidden" id="st-supplier-id" />
+          <p id="st-info" style="font-size:13px; color:var(--text-muted); margin-bottom:12px;"></p>
+          <div class="form-grid" style="grid-template-columns:1fr;">
+            <div class="form-group">
+              <label>نوع الحركة *</label>
+              <select id="st-direction">
+                <option value="to_supplier">توريد من تيمو إلى المتعاقد (خصم من اللي عليك)</option>
+                <option value="from_supplier">استرداد عمولة من المتعاقد إلى تيمو (لو العميل حوله دايركت)</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>المبلغ (ج.م) *</label>
+              <input type="number" id="st-amount" min="1" step="1" required />
+            </div>
+            <div class="form-group">
+              <label>الطريقة</label>
+              <select id="st-method">
+                <option value="تحويل بنكي">تحويل بنكي</option>
+                <option value="إنستاباي">إنستاباي</option>
+                <option value="محفظة إلكترونية">محفظة إلكترونية</option>
+                <option value="كاش">كاش</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>التاريخ *</label>
+              <input type="date" id="st-date" required />
+            </div>
+            <div class="form-group">
+              <label>ملاحظة</label>
+              <input type="text" id="st-note" placeholder="دفعة تحت الحساب / تسوية حجز..." />
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close="modal-settlement">إلغاء</button>
+          <button type="submit" class="btn btn-primary">تسجيل الحركة</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Sales Rep Modal -->
+  <div class="modal-backdrop" id="modal-rep">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3 id="rep-modal-title">إضافة فرد سيلز</h3>
+        <button class="modal-close" data-close="modal-rep">&times;</button>
+      </div>
+      <form id="rep-form">
+        <div class="modal-body">
+          <input type="hidden" id="rep-id" />
+          <div class="form-grid" style="grid-template-columns:1fr;">
+            <div class="form-group">
+              <label>الاسم *</label>
+              <input type="text" id="rep-name" required placeholder="مثال: كريم عادل" />
+            </div>
+            <div class="form-group">
+              <label>رقم الموبايل</label>
+              <input type="tel" id="rep-phone" placeholder="010..." />
+            </div>
+            <div class="form-group">
+              <label>نسبة السيلز من العمولة (%)</label>
+              <input type="number" id="rep-rate" min="1" max="100" value="50" required />
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close="modal-rep">إلغاء</button>
+          <button type="submit" class="btn btn-primary">حفظ</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Sales Rep Payout Modal -->
+  <div class="modal-backdrop" id="modal-payout">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3>صرف عمولة للسيلز</h3>
+        <button class="modal-close" data-close="modal-payout">&times;</button>
+      </div>
+      <form id="payout-form">
+        <div class="modal-body">
+          <input type="hidden" id="po-rep-id" />
+          <p id="po-info" style="font-size:13px; color:var(--text-muted); margin-bottom:12px;"></p>
+          <div class="form-grid" style="grid-template-columns:1fr;">
+            <div class="form-group">
+              <label>المبلغ المصروف (ج.م) *</label>
+              <input type="number" id="po-amount" min="1" step="1" required />
+            </div>
+            <div class="form-group">
+              <label>الطريقة</label>
+              <select id="po-method">
+                <option value="إنستاباي">إنستاباي</option>
+                <option value="محفظة إلكترونية">محفظة إلكترونية</option>
+                <option value="كاش">كاش</option>
+              </select>
+            </div>
+            <div class="form-group">
+              <label>التاريخ *</label>
+              <input type="date" id="po-date" required />
+            </div>
+            <div class="form-group">
+              <label>ملاحظة</label>
+              <input type="text" id="po-note" placeholder="صرف عمولات..." />
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close="modal-payout">إلغاء</button>
+          <button type="submit" class="btn btn-success">تأكيد الصرف</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Invoice / PDF Print Modal -->
+  <div class="modal-backdrop" id="modal-invoice">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3>معاينة الفاتورة / إيصال الحجز (PDF)</h3>
+        <button class="modal-close" data-close="modal-invoice">&times;</button>
+      </div>
+      <div class="modal-body" id="invoice-modal-body">
+        <div id="print-area"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close="modal-invoice">إغلاق</button>
+        <button type="button" class="btn btn-success" id="btn-wa-receipt">إرسال ملخص واتساب</button>
+        <button type="button" class="btn btn-primary" id="btn-print-invoice">طباعة / حفظ كـ PDF</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hotel Modal -->
+  <div class="modal-backdrop" id="modal-hotel">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3 id="hotel-modal-title">إضافة فندق / قرية</h3>
+        <button class="modal-close" data-close="modal-hotel">&times;</button>
+      </div>
+      <form id="hotel-form">
+        <div class="modal-body">
+          <input type="hidden" id="ht-id" />
+          <div class="form-grid" style="grid-template-columns:1fr;">
+            <div class="form-group">
+              <label>اسم الفندق / القرية *</label>
+              <input type="text" id="ht-name" required placeholder="مثال: سافوي شرم الشيخ" />
+            </div>
+            <div class="form-group">
+              <label>المدينة / الوجهة</label>
+              <input type="text" id="ht-city" placeholder="مثال: شرم الشيخ" />
+            </div>
+            <div class="form-group">
+              <label>المتعاقد الافتراضي (اختياري)</label>
+              <select id="ht-supplier"></select>
+            </div>
+            <div class="form-group">
+              <label>ملاحظات</label>
+              <input type="text" id="ht-notes" placeholder="مثال: صف أول على البحر" />
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-close="modal-hotel">إلغاء</button>
+          <button type="submit" class="btn btn-primary">حفظ الفندق</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Booking Payments List Modal -->
+  <div class="modal-backdrop" id="modal-payments-list">
+    <div class="modal modal-lg">
+      <div class="modal-header">
+        <h3>دفعات الحجز</h3>
+        <button class="modal-close" data-close="modal-payments-list">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p id="pl-info" style="font-size:13px; color:var(--text-muted); margin-bottom:12px;"></p>
+        <div class="table-wrap" id="pl-body"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close="modal-payments-list">إغلاق</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Confirm Modal (No native confirm) -->
+  <div class="modal-backdrop" id="modal-confirm">
+    <div class="modal modal-sm">
+      <div class="modal-header">
+        <h3 id="confirm-title">تأكيد</h3>
+        <button class="modal-close" data-close="modal-confirm">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p id="confirm-msg" style="font-size:14px;"></p>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-close="modal-confirm">إلغاء</button>
+        <button type="button" class="btn btn-danger" id="confirm-yes">تأكيد</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toast-container"></div>
+
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js" defer></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js" defer></script>
+  <script src="js/storage.js" defer></script>
+  <script src="js/finance.js" defer></script>
+  <script src="js/ui.js" defer></script>
+  <script src="js/app.js" defer></script>
+</body>
+</html>
