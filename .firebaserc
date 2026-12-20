@@ -1,0 +1,8 @@
+{
+  "projects": {
+    ".": "masayef-pro",
+    "default": "masayef-pro"
+  },
+  "targets": {},
+  "etags": {}
+}

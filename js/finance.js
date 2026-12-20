@@ -43,7 +43,7 @@ function getBookingFinancials(b, appState) {
       ownerComm = commission;
       repComm = 0;
     } else {
-      // النسبة المثبّتة وقت الحجز لها الأولوية؛ لو مفيش بنرجع لنسبة السيلز الحالية؛ سيلز غير موجود = 0% (تيمو ياخد العمولة)
+      // النسبة المثبّتة وقت الحجز لها الأولوية؛ لو مفيش بنرجع لنسبة السيلز الحالية؛ سيلز غير موجود = 0% (صاحب الشغل ياخد العمولة)
       if (typeof b.repRate === 'number' && Number.isFinite(b.repRate)) {
         repRate = b.repRate;
       } else {
@@ -70,7 +70,7 @@ function getBookingFinancials(b, appState) {
 
   const remainingOnCustomer = isCancelled ? 0 : (sell - paidTotal);
   const effectiveCost = isCancelled ? 0 : cost;
-  // حجز ملغي عليه دفعات = مبلغ لازم يتردّ للعميل (جزء عند تيمو وجزء عند المتعاقد)
+  // حجز ملغي عليه دفعات = مبلغ لازم يتردّ للعميل (جزء عند صاحب الشغل وجزء عند المتعاقد)
   const refundDue = isCancelled ? paidTotal : 0;
 
   return {

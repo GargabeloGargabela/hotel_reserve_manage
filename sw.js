@@ -1,5 +1,5 @@
 // غيّر رقم النسخة مع كل إصدار جديد عشان الكاش القديم يتمسح
-const CACHE_NAME = 'masayef-pro-v2';
+const CACHE_NAME = 'masayef-pro-v4';
 const ASSETS = [
   './',
   './index.html',

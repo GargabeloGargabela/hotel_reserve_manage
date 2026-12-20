@@ -13,27 +13,72 @@ service cloud.firestore {
       return request.auth.token.email.lower();
     }
 
-    // المالك: ثابت هنا، ومحدش يقدر يغيّره من التطبيق
+    // السوبر أدمن (صاحب التطبيق): ثابت هنا، ومحدش يقدر يغيّره من التطبيق
     function isOwner() {
       return isSignedIn() && userEmail() == 'ggargabela@gmail.com';
     }
 
-    // المسموح لهم: المالك + الإيميلات المسجلة في config/access
-    function isAllowed() {
+    function wsPath(wid) {
+      return /databases/$(database)/documents/workspaces/$(wid);
+    }
+
+    // عضو في مساحة العمل: السوبر أدمن، أو إيميل في workspaces/{wid}/meta/access
+    // (+ احتياطي مؤقت: القائمة القديمة config/access أثناء فترة الانتقال، يتشال بعد اكتمال الترحيل)
+    function isMember(wid) {
       return isOwner()
         || (isSignedIn()
+            && exists(/databases/$(database)/documents/workspaces/$(wid)/meta/access)
+            && userEmail() in get(/databases/$(database)/documents/workspaces/$(wid)/meta/access).data.allowed)
+        || (isSignedIn()
+            && !exists(/databases/$(database)/documents/workspaces/$(wid)/meta/access)
+            && exists(/databases/$(database)/documents/config/access)
             && userEmail() in get(/databases/$(database)/documents/config/access).data.allowed);
     }
 
-    // قائمة الإيميلات: القراءة للمسموح لهم، والتعديل للمالك فقط
+    // مالك مساحة العمل (للشركات المستقبلية): السوبر أدمن أو الإيميل المسجل كـ owner في meta/access
+    function isWsOwner(wid) {
+      return isOwner()
+        || (isSignedIn()
+            && exists(/databases/$(database)/documents/workspaces/$(wid)/meta/access)
+            && userEmail() == get(/databases/$(database)/documents/workspaces/$(wid)/meta/access).data.owner);
+    }
+
+    // [انتقالي] القائمة القديمة: بتتكتب بالتوازي مع الجديدة لحد ما نشيل التوافق
     match /config/access {
-      allow read: if isAllowed();
+      allow read: if isSignedIn() && (isOwner() || userEmail() in resource.data.allowed);
       allow write: if isOwner();
     }
 
-    // بيانات الشغل: للمسموح لهم فقط
-    match /workspaces/{docId} {
-      allow read, write: if isAllowed();
+    // فهرس الشركات: { name, members[] }. المستخدم بيلاقي شركته بالاستعلام عن إيميله،
+    // والمالك بس هو اللي بيكتب (إنشاء شركة / تعديل الإيميلات).
+    match /directory/{wid} {
+      allow read: if isOwner()
+        || (isSignedIn() && request.auth.token.email in resource.data.members);
+      allow write: if isOwner();
+    }
+
+    match /workspaces/{wid} {
+      // [انتقالي] الوثيقة القديمة (النظام v1) للقراءة فقط: بتفضل نسخة احتياطية والترحيل بيقرأ منها
+      allow read: if isMember(wid);
+      allow write: if false;
+
+      // بيانات الشغل: وثيقة لكل سجل
+      match /{col}/{id} {
+        allow read, write: if isMember(wid)
+          && col in ['bookings', 'suppliers', 'salesReps', 'hotels', 'settlements', 'payouts', 'extraCustomers', 'payments'];
+      }
+
+      match /meta/access {
+        allow read: if isMember(wid);
+        allow write: if isWsOwner(wid);
+      }
+      match /meta/main {
+        allow read: if isMember(wid);
+        allow write: if isWsOwner(wid);
+      }
+      match /meta/settings {
+        allow read, write: if isMember(wid);
+      }
     }
 
     // أي مسار تاني مقفول

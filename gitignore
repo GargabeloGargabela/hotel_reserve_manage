@@ -1,0 +1,30 @@
+# الحزم (ده أكتر حاجة بتبطّأ الرفع: بتتنزّل تاني بـ npm install)
+node_modules/
+
+# لوجات Firebase والـ Emulator
+*.log
+firebase-debug.log
+firestore-debug.log
+ui-debug.log
+.firebase/
+
+# ملفات النظام والمحررات
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+
+# أسرار ومتغيرات بيئة
+.env
+.env.*
+.runtimeconfig.json
+
+# نسخ احتياطية وملفات مضغوطة (فيها بيانات الشركات: ما تترفعش على GitHub)
+masayef_backup_*.json
+masayef_cloud_backup_*.json
+customers_*.csv
+*.zip
+
+# ناتج الاختبارات
+coverage/

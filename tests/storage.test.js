@@ -141,53 +141,7 @@ test('BUG: loadState من نسخة قديمة/ناقصة لازم يكمّل ا�
 });
 
 // ---------- مزامنة Firestore ----------
-function fakeRef(remoteData) {
-  const calls = { set: [] };
-  return {
-    calls,
-    get: async () => ({ exists: !!remoteData, data: () => remoteData }),
-    set: async (d) => { calls.set.push(d); },
-    onSnapshot: () => () => {}
-  };
-}
-
-test('BUG: عند تسجيل الدخول، تعديلات الجهاز الأحدث (اللي اتعملت أوفلاين) ما لازم تتمسح بنسخة السحابة القديمة', async () => {
-  const { ctx, run } = loadApp();
-  const remote = { bookings: [{ id: 'old' }], suppliers: [], settings: {} };
-  ctx.__ref = fakeRef(remote);
-  run('fbDocRef = __ref; fbAuth = { currentUser: {} };');
-  run(`state = { bookings: [{ id: 'old' }, { id: 'new_offline' }], suppliers: [], settings: {}, hotels: [] }`);
-  await run('syncWithFirestoreOnLogin(() => {})');
-  assert.ok(run('state.bookings.some(b => b.id === "new_offline")'), 'حجز اتسجل أوفلاين ضاع');
-});
-
-test('BUG: أول تسجيل دخول مع سحابة فاضية ما لازم يرفع البيانات التجريبية (Demo) للسحابة', async () => {
-  const { ctx, run } = loadApp();
-  ctx.__ref = fakeRef(null);
-  run('fbDocRef = __ref; fbAuth = { currentUser: {} };');
-  run('state = createDefaultState()');
-  await run('syncWithFirestoreOnLogin(() => {})');
-  const uploaded = ctx.__ref.calls.set[0];
-  assert.ok(!uploaded || !uploaded.bookings.some(b => b.id === 'bk_101'), 'اترفع حجز تجريبي bk_101 للسحابة');
-});
-
-test('saveState: لو الرفع للسحابة فشل، البيانات تتحفظ محلياً ويظهر تنبيه خطأ', async () => {
-  const { ctx, run, store, toasts } = loadApp();
-  ctx.__ref = { ...fakeRef(null), set: async () => { throw new Error('denied'); } };
-  run('fbDocRef = __ref; fbAuth = { currentUser: {} }; isSyncingFromCloud = false;');
-  await run('saveState()');
-  assert.ok(store['masayef_pro_local_v1']);
-  assert.equal(toasts.at(-1)[1], 'error');
-});
-
-test('BUG: saveState بيحاول يرفع وثيقة أكبر من 1MB (لوجو كبير) بدل ما يفحص الحجم قبلها', async () => {
-  const { ctx, run } = loadApp();
-  ctx.__ref = fakeRef(null);
-  run('fbDocRef = __ref; fbAuth = { currentUser: {} }; isSyncingFromCloud = false;');
-  run(`state.settings.logoDataUrl = 'data:image/png;base64,' + 'A'.repeat(1.5 * 1024 * 1024)`);
-  await run('saveState()');
-  assert.equal(ctx.__ref.calls.set.length, 0, 'محاولة رفع وثيقة > 1MB هتفشل دايماً في Firestore');
-});
+// (اختبارات المزامنة اتنقلت لـ tests/sync.test.js بعد الانتقال لنظام وثيقة لكل سجل)
 
 // ---------- Service Worker ----------
 function loadSW({ cachedIndex, networkIndex }) {
@@ -344,7 +298,9 @@ test('firestore.rules: مفيش وصول لأي مستخدم مسجل، الما
   assert.ok(!/allow read, write: if request\.auth != null/.test(rules), 'القاعدة القديمة المفتوحة لأي حساب');
   assert.ok(rules.includes("ggargabela@gmail.com"));
   assert.ok(rules.includes('email_verified == true'));
-  assert.ok(/match \/config\/access[\s\S]*allow write: if isOwner\(\)/.test(rules), 'التعديل على القائمة لازم يكون للمالك فقط');
+  assert.ok(/match \/config\/access[\s\S]*allow write: if isOwner\(\)/.test(rules), 'التعديل على القائمة القديمة لازم يكون للمالك فقط');
+  assert.ok(/match \/meta\/access[\s\S]*allow write: if isWsOwner\(wid\)/.test(rules), 'قائمة المساحة: تعديلها للمالك فقط');
+  assert.ok(/match \/workspaces\/\{wid\}[\s\S]*allow write: if false/.test(rules), 'الوثيقة القديمة لازم تبقى للقراءة فقط (نسخة احتياطية)');
   assert.ok(/match \/\{document=\*\*\}[\s\S]*if false/.test(rules), 'لازم أي مسار تاني يكون مقفول');
   const fb = JSON.parse(read('firebase.json'));
   assert.equal(fb.firestore.rules, 'firestore.rules');
@@ -353,4 +309,146 @@ test('firestore.rules: مفيش وصول لأي مستخدم مسجل، الما
 test('ثابت المالك في الكود = المالك في القواعد', () => {
   const { run } = loadApp();
   assert.ok(read('firestore.rules').includes(run('OWNER_EMAIL')));
+});
+
+// ---------- البيانات التجريبية وعزل الحسابات ----------
+test('hasDemoData: الحالة الافتراضية فيها بيانات تجريبية، والحالة الفاضية لأ', () => {
+  const { run } = loadApp();
+  assert.equal(run('hasDemoData(createDefaultState())'), true);
+  assert.equal(run('hasDemoData({ bookings: [{ id: "real" }], suppliers: [] })'), false);
+});
+
+test('removeDemoData: بيشيل التجريبي بس ويسيب الحجز الحقيقي والمتعاقد المربوط بيه', () => {
+  const { run } = loadApp();
+  run(`state = createDefaultState();
+       state.bookings.push({ id: 'real_1', customerName: 'عميل حقيقي', hotel: 'فندق جديد', supplierId: 'sup_nile', sellerId: 'owner', sellPrice: 1000, costPrice: 800, status: 'confirmed', payments: [] });
+       state.suppliers.push({ id: 'sup_real', name: 'متعاقد حقيقي' });`);
+  const r = run('removeDemoData()');
+  assert.ok(r.total > 0);
+  const out = JSON.parse(run('JSON.stringify(state)'));
+  assert.deepEqual(out.bookings.map(b => b.id), ['real_1']);
+  // المتعاقد التجريبي المربوط بحجز حقيقي بيفضل، والتاني بيتشال
+  assert.deepEqual(out.suppliers.map(x => x.id).sort(), ['sup_nile', 'sup_real']);
+  assert.equal(out.salesReps.length, 0);
+  assert.equal(out.settlements.length, 0);
+  assert.equal(out.payouts.length, 0);
+  assert.equal(out.meta.demo, false);
+});
+
+test('removeDemoData: لو مفيش حاجة حقيقية، كل شيء بيتفضّى', () => {
+  const { run } = loadApp();
+  run('state = createDefaultState()');
+  run('removeDemoData()');
+  assert.equal(run('hasDemoData(state)'), false);
+  assert.equal(run('state.bookings.length + state.suppliers.length + state.hotels.length + state.salesReps.length'), 0);
+});
+
+test('claimLocalDataFor: حساب مختلف على نفس الجهاز = بيانات الحساب القديم بتتمسح محلياً', async () => {
+  const { run, store } = loadApp();
+  store['masayef_pro_local_v1'] = JSON.stringify({ bookings: [{ id: 'secret' }], suppliers: [] });
+  store['masayef_pro_local_owner'] = 'owner@gmail.com';
+  await run(`claimLocalDataFor('Other@Gmail.com')`);
+  assert.equal(store['masayef_pro_local_v1'], undefined);
+  assert.equal(store['masayef_pro_local_owner'], 'other@gmail.com');
+});
+
+test('claimLocalDataFor: نفس الحساب = البيانات المحلية بتفضل', async () => {
+  const { run, store } = loadApp();
+  store['masayef_pro_local_v1'] = JSON.stringify({ bookings: [{ id: 'mine' }], suppliers: [] });
+  store['masayef_pro_local_owner'] = 'owner@gmail.com';
+  await run(`claimLocalDataFor(' OWNER@gmail.com ')`);
+  assert.ok(store['masayef_pro_local_v1']);
+});
+
+// ---------- الأمان: XSS و CSV ----------
+test('csvSafe: النصوص اللي بتبدأ بمعادلة بتتعطّل، والأرقام والموبايلات العادية لأ', () => {
+  const { run } = loadApp();
+  assert.equal(run(`csvSafe('=HYPERLINK("http://x","y")')`), `'=HYPERLINK("http://x","y")`);
+  assert.equal(run(`csvSafe('+cmd|calc')`), `'+cmd|calc`);
+  assert.equal(run(`csvSafe('@SUM(A1)')`), `'@SUM(A1)`);
+  assert.equal(run(`csvSafe('-2+3')`), `'-2+3`);
+  assert.equal(run(`csvSafe('أحمد')`), 'أحمد');
+  assert.equal(run(`csvSafe('+201001234567')`), '+201001234567');
+  assert.equal(run(`csvSafe(-500)`), -500);
+  assert.equal(run(`csvSafe(null)`), null);
+});
+
+test('safeImgSrc: data:image و https مسموحين، وأي حاجة تانية (javascript: وغيره) بتتشال', () => {
+  const { run } = loadApp();
+  assert.equal(run(`safeImgSrc('data:image/png;base64,AAAA')`), 'data:image/png;base64,AAAA');
+  assert.equal(run(`safeImgSrc('https://x.com/a.png')`), 'https://x.com/a.png');
+  assert.equal(run(`safeImgSrc('javascript:alert(1)')`), '');
+  assert.equal(run(`safeImgSrc('" onerror="alert(1)')`), '');
+  assert.equal(run(`safeImgSrc('data:text/html;base64,AAAA')`), '');
+});
+
+test('ui.js: كل data-id وقيم الحقول والـ src بتتهرّب بـ esc()', () => {
+  const ui = read('js/ui.js');
+  const bad = ui.match(/(data-[a-z-]+|value|src)="\$\{(?!esc\()[^}]*\}"/g) || [];
+  assert.deepEqual(bad, [], 'قيم غير مهرّبة: ' + bad.join(' | '));
+  assert.ok(/csvSafe/.test(ui), 'التصدير لازم يعقّم الخلايا');
+});
+
+// ---------- اسم صاحب الشغل ----------
+test('ownerLabel: الافتراضي "مدير الشركة"، وبيتبع الاسم المكتوب في الإعدادات', () => {
+  const { run } = loadApp();
+  run(`state.settings.ownerName = ''`);
+  assert.equal(run('ownerLabel()'), 'مدير الشركة');
+  run(`state.settings.ownerName = '  سامي  '`);
+  assert.equal(run('ownerLabel()'), 'سامي');
+  assert.equal(run(`paymentMethodLabel('owner_instapay')`), 'إنستاباي لسامي');
+  assert.equal(run(`paymentMethodLabel('owner_cash')`), 'كاش مع سامي');
+  assert.equal(run(`paymentMethodLabel('direct_supplier_bank')`), 'تحويل بنكي للمتعاقد');
+});
+
+test('مفيش اسم شخص ثابت في الواجهة (index.html وملفات js)', () => {
+  ['index.html', 'js/ui.js', 'js/app.js', 'js/storage.js', 'js/finance.js'].forEach(f => {
+    assert.ok(!read(f).includes('تيمو'), f + ' فيه اسم ثابت');
+  });
+});
+
+test('normalizeState: الاسم التجريبي القديم بيتفضّى', () => {
+  const { run } = loadApp();
+  assert.equal(run(`normalizeState({ settings: { ownerName: 'أحمد (صاحب الشركة)' } }).settings.ownerName`), '');
+});
+
+test('ui.js: مفيش ${...} جوه نصوص بين علامات اقتباس عادية (بتظهر حرفياً في الشاشة)', () => {
+  const src = read('js/ui.js');
+  // ماسح بسيط: بيتتبع النصوص العادية والقوالب (backtick) المتداخلة، ويبلّغ عن ${ جوه نص عادي
+  const stack = []; // 'tpl' | 'expr'
+  const bad = [];
+  let i = 0, line = 1;
+  while (i < src.length) {
+    const c = src[i];
+    const top = stack[stack.length - 1];
+    if (c === '\n') line++;
+    if (top === 'tpl') {
+      if (c === '\\') { i += 2; continue; }
+      if (c === '`') { stack.pop(); i++; continue; }
+      if (c === '$' && src[i + 1] === '{') { stack.push('expr'); i += 2; continue; }
+      i++; continue;
+    }
+    // كود عادي (أو جوه ${ })
+    if (c === '`') { stack.push('tpl'); i++; continue; }
+    if (c === '}' && top === 'expr') { stack.pop(); i++; continue; }
+    if (c === '{' && top === 'expr') { stack.push('expr'); i++; continue; }
+    if (c === '/' && src[i + 1] === '/') { while (i < src.length && src[i] !== '\n') i++; continue; }
+    if (c === '/' && src[i + 1] === '*') { i = src.indexOf('*/', i) + 2; continue; }
+    if (c === '/') { // regex literal؟ (بعد رمز عملية/قوس) ننطّه كله عشان علامات الاقتباس اللي جواه ما تلخبطش الماسح
+      let k = i - 1; while (k >= 0 && /\s/.test(src[k])) k--;
+      if (k < 0 || /[(,=:\[!&|?{};+]/.test(src[k]) || /\breturn$/.test(src.slice(Math.max(0, k - 5), k + 1))) {
+        let j = i + 1, inCls = false;
+        while (j < src.length && src[j] !== '\n') { const d = src[j]; if (d === '\\') j++; else if (d === '[') inCls = true; else if (d === ']') inCls = false; else if (d === '/' && !inCls) break; j++; }
+        i = j + 1; continue;
+      }
+    }
+    if (c === "'" || c === '"') {
+      let j = i + 1, has = false;
+      while (j < src.length && src[j] !== c && src[j] !== '\n') { if (src[j] === '\\') j++; else if (src[j] === '$' && src[j + 1] === '{') has = true; j++; }
+      if (has) bad.push(line);
+      i = j + 1; continue;
+    }
+    i++;
+  }
+  assert.deepEqual(bad, [], 'أسطر فيها ${} جوه نص عادي: ' + bad.join(','));
 });

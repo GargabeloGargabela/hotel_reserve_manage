@@ -3,6 +3,12 @@
   "version": "1.0.0",
   "description": "Offline-first PWA for hotel vacation bookings, commissions, and supplier ledgers",
   "scripts": {
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js",
+    "test:rules": "firebase emulators:exec --only firestore --project masayef-rules-test \"node --test tests/rules/\""
+  },
+  "devDependencies": {
+    "@firebase/rules-unit-testing": "^3.0.4",
+    "firebase": "^10.12.2",
+    "firebase-tools": "^13.29.1"
   }
 }

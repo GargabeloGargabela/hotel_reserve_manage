@@ -295,8 +295,12 @@
 
         if (signOutBtn && fbAuth) {
           signOutBtn.addEventListener('click', () => {
-            if (fbUnsubscribe) fbUnsubscribe();
-            fbAuth.signOut();
+            askConfirm('تسجيل الخروج', 'هيتم مسح بيانات التطبيق من هذا الجهاز (البيانات محفوظة في السحابة). لو سجلت تعديلات وإنت أوفلاين ولسه مترفعتش، نزّل نسخة احتياطية الأول. متابعة؟', async () => {
+              if (fbUnsubscribe) fbUnsubscribe();
+              await clearLocalData();
+              try { localStorage.removeItem(LOCAL_OWNER_KEY); } catch (e) {}
+              await fbAuth.signOut();
+            });
           });
         }
 
@@ -317,13 +321,25 @@
                 return;
               }
               currentUserIsOwner = !!access.isOwner;
+              setWorkspace(pickWorkspaceFor(access));
+              await claimLocalDataFor(user.email);
+              await claimWorkspaceLocal(WORKSPACE_ID);
               if (authGate) authGate.style.display = 'none';
               if (userBar) userBar.style.display = 'flex';
-              if (userEmailEl) userEmailEl.textContent = user.email || '';
+              const showUserBar = () => { if (userEmailEl) userEmailEl.textContent = (user.email || '') + (currentUserIsOwner && state.settings.companyName ? ' · ' + state.settings.companyName : ''); };
+              showUserBar();
               await loadState();
               await initStorageProtection();
               render();
-              await syncWithFirestoreOnLogin(() => render());
+              const syncRes = await syncWithFirestoreOnLogin(() => { showUserBar(); render(); });
+              showUserBar();
+              if (syncRes && syncRes.status === 'needs_owner') {
+                showToast('بياناتك على السحابة بتتحدّث لنظام جديد. اطلب من المالك يفتح التطبيق مرة واحدة الأول، وبعدها هتتزامن بياناتك.', 'error');
+              } else if (syncRes && syncRes.migrated) {
+                showToast('تم ترحيل البيانات للنظام الجديد بنجاح ✓ (النسخة القديمة محفوظة كما هي)');
+              } else if (syncRes && (syncRes.status === 'denied' || syncRes.status === 'error')) {
+                showToast('تعذر الاتصال بالسحابة، البيانات محفوظة محلياً (تحقق من الصلاحيات والقواعد)', 'error');
+              }
             } else {
               currentUserIsOwner = false;
               if (userBar) userBar.style.display = 'none';
@@ -331,9 +347,23 @@
             }
           });
         } else {
-          await loadState();
-          await initStorageProtection();
-          render();
+          // Firebase ما اتحمّلش: لو التطبيق على موقع حقيقي نقفل البوابة بدل ما نفتح بدون تسجيل دخول
+          const isLocalDev = ['localhost', '127.0.0.1', ''].includes(location.hostname) || location.protocol === 'file:';
+          if (isLocalDev) {
+            await loadState();
+            await initStorageProtection();
+            render();
+          } else {
+            if (authGate) authGate.style.display = 'flex';
+            if (authErr) {
+              authErr.textContent = 'تعذر تحميل خدمة تسجيل الدخول. تأكد من الإنترنت، وأوقف مانع الإعلانات أو برنامج الحماية لهذا الموقع، ثم أعد المحاولة.';
+              authErr.style.display = 'block';
+            }
+            if (signInBtn) {
+              signInBtn.textContent = 'إعادة المحاولة';
+              signInBtn.addEventListener('click', () => location.reload());
+            }
+          }
         }
       });
 

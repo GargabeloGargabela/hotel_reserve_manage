@@ -199,9 +199,9 @@
             <div class="form-group" id="b-init-method-wrap">
               <label>قناة استلام العربون</label>
               <select id="b-init-method">
-                <option value="owner_instapay">إنستاباي لتيمو</option>
-                <option value="owner_wallet">محفظة إلكترونية لتيمو</option>
-                <option value="owner_cash">كاش مع تيمو</option>
+                <option value="owner_instapay" data-owner-tpl="إنستاباي ل{owner}">إنستاباي لمدير الشركة</option>
+                <option value="owner_wallet" data-owner-tpl="محفظة إلكترونية ل{owner}">محفظة إلكترونية لمدير الشركة</option>
+                <option value="owner_cash" data-owner-tpl="كاش مع {owner}">كاش مع مدير الشركة</option>
                 <option value="direct_supplier_bank">تحويل بنكي مباشر للمتعاقد</option>
               </select>
             </div>
@@ -213,7 +213,7 @@
 
           <div class="calc-preview" id="b-calc-preview">
             <div>إجمالي العمولة: <strong id="prev-comm">0 ج.م</strong></div>
-            <div>نصيب تيمو: <strong id="prev-owner-comm">0 ج.م</strong></div>
+            <div>نصيب <span class="owner-name">مدير الشركة</span>: <strong id="prev-owner-comm">0 ج.م</strong></div>
             <div>نصيب السيلز: <strong id="prev-rep-comm">0 ج.م</strong></div>
           </div>
         </div>
@@ -244,9 +244,9 @@
             <div class="form-group">
               <label>طريقة / قناة الاستلام *</label>
               <select id="p-method" required>
-                <option value="owner_instapay">إنستاباي لتيمو</option>
-                <option value="owner_wallet">محفظة إلكترونية لتيمو</option>
-                <option value="owner_cash">كاش مع تيمو</option>
+                <option value="owner_instapay" data-owner-tpl="إنستاباي ل{owner}">إنستاباي لمدير الشركة</option>
+                <option value="owner_wallet" data-owner-tpl="محفظة إلكترونية ل{owner}">محفظة إلكترونية لمدير الشركة</option>
+                <option value="owner_cash" data-owner-tpl="كاش مع {owner}">كاش مع مدير الشركة</option>
                 <option value="direct_supplier_bank">تحويل بنكي مباشر للشركة المتعاقدة</option>
               </select>
             </div>
@@ -320,8 +320,8 @@
             <div class="form-group">
               <label>نوع الحركة *</label>
               <select id="st-direction">
-                <option value="to_supplier">توريد من تيمو إلى المتعاقد (خصم من اللي عليك)</option>
-                <option value="from_supplier">استرداد عمولة من المتعاقد إلى تيمو (لو العميل حوله دايركت)</option>
+                <option value="to_supplier" data-owner-tpl="توريد من {owner} إلى المتعاقد (خصم من اللي عليك)">توريد من مدير الشركة إلى المتعاقد (خصم من اللي عليك)</option>
+                <option value="from_supplier" data-owner-tpl="استرداد عمولة من المتعاقد إلى {owner} (لو العميل حوله دايركت)">استرداد عمولة من المتعاقد إلى مدير الشركة (لو العميل حوله دايركت)</option>
               </select>
             </div>
             <div class="form-group">

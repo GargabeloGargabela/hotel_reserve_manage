@@ -8,13 +8,39 @@
         document.getElementById('sidebar-company-name').textContent = s.companyName || 'مصايف برو';
         const box = document.getElementById('sidebar-logo-box');
         if (s.logoDataUrl) {
-          box.innerHTML = `<img src="${s.logoDataUrl}" alt="Logo" />`;
+          box.innerHTML = `<img src="${esc(safeImgSrc(s.logoDataUrl))}" alt="Logo" />`;
         } else {
           box.textContent = (s.companyName || 'م').trim().charAt(0) || 'م';
         }
       }
 
       function renderBackupBanner() {
+        _renderBackupBannerCore();
+        renderDemoBanner();
+      }
+
+      function renderDemoBanner() {
+        const wrap = document.getElementById('backup-banner-wrap');
+        if (!wrap || !hasDemoData(state)) return;
+        wrap.insertAdjacentHTML('afterbegin', `
+          <div class="backup-banner" style="background:#eff6ff; border-color:#93c5fd; color:#1e3a8a;">
+            <div><strong>بيانات تجريبية:</strong> الحجوزات والمتعاقدين والفنادق والسيلز الظاهرة هنا أمثلة جاهزة، مش بياناتك الحقيقية.</div>
+            <div><button class="btn btn-danger btn-xs" id="banner-remove-demo">حذف البيانات التجريبية</button></div>
+          </div>
+        `);
+        document.getElementById('banner-remove-demo').addEventListener('click', confirmRemoveDemo);
+      }
+
+      function confirmRemoveDemo() {
+        askConfirm('حذف البيانات التجريبية', 'هيتحذف المحتوى التجريبي فقط. أي بيانات حقيقية سجلتها (وأي متعاقد أو فندق أو سيلز مربوط بحجز حقيقي) هتفضل زي ما هي. متابعة؟', async () => {
+          const r = removeDemoData();
+          await saveState();
+          showToast('تم حذف ' + r.total + ' عنصر تجريبي');
+          render();
+        });
+      }
+
+      function _renderBackupBannerCore() {
         const wrap = document.getElementById('backup-banner-wrap');
         if (!wrap) return;
         if (backupBannerDismissed || !state.bookings.length) {
@@ -47,12 +73,21 @@
         document.getElementById('banner-backup-dismiss').addEventListener('click', () => {
           backupBannerDismissed = true;
           wrap.innerHTML = '';
+          renderDemoBanner();
         });
       }
 
       // --- Render Router ---
+      // النصوص الثابتة في index.html اللي فيها اسم صاحب الشغل
+      function applyOwnerName() {
+        const n = ownerLabel();
+        document.querySelectorAll('[data-owner-tpl]').forEach(el => { el.textContent = el.dataset.ownerTpl.replace('{owner}', n); });
+        document.querySelectorAll('.owner-name').forEach(el => { el.textContent = n; });
+      }
+
       function render() {
         refreshBrandUI();
+        applyOwnerName();
         updateStorageStatusUI();
         renderBackupBanner();
         const titles = {
@@ -124,7 +159,7 @@
               <div class="kpi-sub">متبقي عند العملاء: <strong style="color:var(--accent)">${fmtMoney(custRemaining)}</strong></div>
             </div>
             <div class="kpi-card">
-              <div class="kpi-label">صافي ربح تيمو (عمولته)</div>
+              <div class="kpi-label">صافي ربح ${esc(ownerLabel())} (عمولته)</div>
               <div class="kpi-value" style="color:var(--primary)">${fmtMoney(ownerProfit)}</div>
               <div class="kpi-sub">من إجمالي عمولات ${fmtMoney(totalComm)}</div>
             </div>
@@ -142,15 +177,15 @@
 
           <div class="channel-bar">
             <div class="channel-box">
-              <span class="ch-name">إنستاباي (لتيمو)</span>
+              <span class="ch-name">إنستاباي (ل${esc(ownerLabel())})</span>
               <span class="ch-val" style="color:var(--purple)">${fmtMoney(channels.owner_instapay)}</span>
             </div>
             <div class="channel-box">
-              <span class="ch-name">محفظة إلكترونية (لتيمو)</span>
+              <span class="ch-name">محفظة إلكترونية (ل${esc(ownerLabel())})</span>
               <span class="ch-val" style="color:var(--accent)">${fmtMoney(channels.owner_wallet)}</span>
             </div>
             <div class="channel-box">
-              <span class="ch-name">كاش (مع تيمو)</span>
+              <span class="ch-name">كاش (مع ${esc(ownerLabel())})</span>
               <span class="ch-val" style="color:var(--primary)">${fmtMoney(channels.owner_cash)}</span>
             </div>
             <div class="channel-box">
@@ -208,9 +243,9 @@
         const container = document.getElementById('channels-chart');
         if (!container) return;
         const items = [
-          { label: 'إنستاباي (لتيمو)', val: channels.owner_instapay, color: '#7c3aed' },
-          { label: 'محفظة إلكترونية (لتيمو)', val: channels.owner_wallet, color: '#d97706' },
-          { label: 'كاش (مع تيمو)', val: channels.owner_cash, color: '#0f766e' },
+          { label: `إنستاباي (ل${ownerLabel()})`, val: channels.owner_instapay, color: '#7c3aed' },
+          { label: `محفظة إلكترونية (ل${ownerLabel()})`, val: channels.owner_wallet, color: '#d97706' },
+          { label: `كاش (مع ${ownerLabel()})`, val: channels.owner_cash, color: '#0f766e' },
           { label: 'تحويل بنكي مباشر للمتعاقد', val: channels.direct_supplier_bank, color: '#2563eb' }
         ];
         const total = items.reduce((sum, i) => sum + i.val, 0);
@@ -280,11 +315,11 @@
                     <td>${esc(sup ? sup.name : '-')}</td>
                     <td>
                       ${b.sellerId === 'owner'
-                        ? `<span class="badge badge-teal">تيمو (100%)</span>`
+                        ? `<span class="badge badge-teal">${esc(ownerLabel())} (100%)</span>`
                         : `<span class="badge badge-purple">${esc(rep ? rep.name : 'سيلز')}</span>`}
                       <div style="font-size:11px; margin-top:4px; color:var(--text-muted)">
                         عمولة: <strong>${fmtMoney(f.commission)}</strong>
-                        ${b.sellerId !== 'owner' ? ` (تيمو ${fmtMoney(f.ownerComm)} / سيلز ${fmtMoney(f.repComm)})` : ''}
+                        ${b.sellerId !== 'owner' ? ` (${esc(ownerLabel())} ${fmtMoney(f.ownerComm)} / سيلز ${fmtMoney(f.repComm)})` : ''}
                       </div>
                     </td>
                     <td>
@@ -298,11 +333,11 @@
                     <td><span class="badge ${st.badge}">${st.label}</span>${f.refundDue > 0 ? `<div style="margin-top:4px;"><span class="badge badge-danger">مردود للعميل ${fmtMoney(f.refundDue)}</span></div>` : ''}</td>
                     <td>
                       <div style="display:flex; gap:5px; flex-wrap:wrap;">
-                        <button class="btn btn-success btn-xs act-pay" data-id="${b.id}">+ دفعة</button>
-                        <button class="btn btn-secondary btn-xs act-pays" data-id="${b.id}">الدفعات</button>
-                        <button class="btn btn-secondary btn-xs act-inv" data-id="${b.id}">فاتورة PDF</button>
-                        <button class="btn btn-secondary btn-xs act-edit-bk" data-id="${b.id}">تعديل</button>
-                        <button class="btn btn-danger-outline btn-xs act-del-bk" data-id="${b.id}">حذف</button>
+                        <button class="btn btn-success btn-xs act-pay" data-id="${esc(b.id)}">+ دفعة</button>
+                        <button class="btn btn-secondary btn-xs act-pays" data-id="${esc(b.id)}">الدفعات</button>
+                        <button class="btn btn-secondary btn-xs act-inv" data-id="${esc(b.id)}">فاتورة PDF</button>
+                        <button class="btn btn-secondary btn-xs act-edit-bk" data-id="${esc(b.id)}">تعديل</button>
+                        <button class="btn btn-danger-outline btn-xs act-del-bk" data-id="${esc(b.id)}">حذف</button>
                       </div>
                     </td>
                   </tr>
@@ -341,8 +376,8 @@
                 </select>
                 <select id="bk-filter-seller">
                   <option value="all">كل البائعين</option>
-                  <option value="owner" ${bookingFilter.seller === 'owner' ? 'selected' : ''}>تيمو (100%)</option>
-                  ${state.salesReps.map(r => `<option value="${r.id}" ${bookingFilter.seller === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}
+                  <option value="owner" ${bookingFilter.seller === 'owner' ? 'selected' : ''}>${esc(ownerLabel())} (100%)</option>
+                  ${state.salesReps.map(r => `<option value="${esc(r.id)}" ${bookingFilter.seller === r.id ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}
                 </select>
                 <button class="btn btn-primary" id="bk-add-btn">+ حجز جديد</button>
               </div>
@@ -402,8 +437,8 @@
                           <td>${esc(h.notes || '-')}</td>
                           <td>
                             <div style="display:flex; gap:5px; flex-wrap:wrap;">
-                              <button class="btn btn-secondary btn-xs act-edit-ht" data-id="${h.id}">تعديل</button>
-                              <button class="btn btn-danger-outline btn-xs act-del-ht" data-id="${h.id}">حذف</button>
+                              <button class="btn btn-secondary btn-xs act-edit-ht" data-id="${esc(h.id)}">تعديل</button>
+                              <button class="btn btn-danger-outline btn-xs act-del-ht" data-id="${esc(h.id)}">حذف</button>
                             </div>
                           </td>
                         </tr>
@@ -433,7 +468,7 @@
         form.reset();
         const supSel = document.getElementById('ht-supplier');
         supSel.innerHTML = `<option value="">-- بدون متعاقد افتراضي --</option>` +
-          state.suppliers.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+          state.suppliers.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
 
         if (id) {
           const h = state.hotels.find(x => x.id === id);
@@ -468,7 +503,7 @@
                       <th>الحجوزات</th>
                       <th>إجمالي التكلفة المستحقة له</th>
                       <th>حولها العملاء دايركت</th>
-                      <th>توريدات تيمو</th>
+                      <th>توريدات ${esc(ownerLabel())}</th>
                       <th>صافي الرصيد الحالي</th>
                       <th>إجراءات</th>
                     </tr>
@@ -495,9 +530,9 @@
                           <td>${balHtml}</td>
                           <td>
                             <div style="display:flex; gap:5px; flex-wrap:wrap;">
-                              <button class="btn btn-primary btn-xs act-settle" data-id="${s.id}">تسجيل توريد / تسوية</button>
-                              <button class="btn btn-secondary btn-xs act-edit-sup" data-id="${s.id}">تعديل</button>
-                              <button class="btn btn-danger-outline btn-xs act-del-sup" data-id="${s.id}">حذف</button>
+                              <button class="btn btn-primary btn-xs act-settle" data-id="${esc(s.id)}">تسجيل توريد / تسوية</button>
+                              <button class="btn btn-secondary btn-xs act-edit-sup" data-id="${esc(s.id)}">تعديل</button>
+                              <button class="btn btn-danger-outline btn-xs act-del-sup" data-id="${esc(s.id)}">حذف</button>
                             </div>
                           </td>
                         </tr>
@@ -529,7 +564,7 @@
                         <td><strong>${fmtMoney(st.amount)}</strong></td>
                         <td>${esc(st.method)}</td>
                         <td>${esc(st.note || '-')}</td>
-                        <td><button class="btn btn-danger-outline btn-xs act-del-st" data-id="${st.id}">حذف</button></td>
+                        <td><button class="btn btn-danger-outline btn-xs act-del-st" data-id="${esc(st.id)}">حذف</button></td>
                       </tr>`;
                     }).join('')}
                   </tbody>
@@ -606,9 +641,9 @@
                           </td>
                           <td>
                             <div style="display:flex; gap:5px; flex-wrap:wrap;">
-                              <button class="btn btn-success btn-xs act-payout" data-id="${r.id}">صرف عمولة</button>
-                              <button class="btn btn-secondary btn-xs act-edit-rep" data-id="${r.id}">تعديل</button>
-                              <button class="btn btn-danger-outline btn-xs act-del-rep" data-id="${r.id}">حذف</button>
+                              <button class="btn btn-success btn-xs act-payout" data-id="${esc(r.id)}">صرف عمولة</button>
+                              <button class="btn btn-secondary btn-xs act-edit-rep" data-id="${esc(r.id)}">تعديل</button>
+                              <button class="btn btn-danger-outline btn-xs act-del-rep" data-id="${esc(r.id)}">حذف</button>
                             </div>
                           </td>
                         </tr>
@@ -639,7 +674,7 @@
                         <td><strong style="color:var(--success)">${fmtMoney(po.amount)}</strong></td>
                         <td>${esc(po.method)}</td>
                         <td>${esc(po.note || '-')}</td>
-                        <td><button class="btn btn-danger-outline btn-xs act-del-po" data-id="${po.id}">حذف</button></td>
+                        <td><button class="btn btn-danger-outline btn-xs act-del-po" data-id="${esc(po.id)}">حذف</button></td>
                       </tr>`;
                     }).join('')}
                   </tbody>
@@ -813,7 +848,7 @@
         document.getElementById('btn-export-csv').addEventListener('click', () => {
           const rows = [['الاسم', 'الموبايل', 'عدد الحجوزات', 'آخر فندق', 'إجمالي التعاملات', 'المدفوع', 'المتبقي']];
           customers.forEach(c => {
-            rows.push([c.name, c.phone, c.bookingsCount, c.lastHotel, c.totalSpent, c.totalPaid, c.remaining]);
+            rows.push([c.name, c.phone, c.bookingsCount, c.lastHotel, c.totalSpent, c.totalPaid, c.remaining].map(csvSafe));
           });
           const csv = '\uFEFF' + rows.map(r => r.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')).join('\n');
           const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
@@ -855,7 +890,7 @@
                       <label>شعار / لوجو الشركة (PNG / JPG / SVG)</label>
                       <div style="display:flex; align-items:center; gap:14px; flex-wrap:wrap;">
                         <div style="width:76px; height:76px; border:1px dashed var(--border); border-radius:10px; display:flex; align-items:center; justify-content:center; overflow:hidden; background:#f8fafc;">
-                          ${s.logoDataUrl ? `<img src="${s.logoDataUrl}" style="max-width:100%; max-height:100%; object-fit:contain;" />` : '<span style="font-size:11px; color:var(--text-muted)">بدون لوجو</span>'}
+                          ${s.logoDataUrl ? `<img src="${esc(safeImgSrc(s.logoDataUrl))}" style="max-width:100%; max-height:100%; object-fit:contain;" />` : '<span style="font-size:11px; color:var(--text-muted)">بدون لوجو</span>'}
                         </div>
                         <div style="display:flex; flex-direction:column; gap:6px;">
                           <input type="file" id="set-logo-file" accept="image/*" style="width:auto;" />
@@ -868,8 +903,8 @@
                       <input type="text" id="set-company" value="${esc(s.companyName)}" required />
                     </div>
                     <div class="form-group">
-                      <label>اسم صاحب الشغل (تيمو)</label>
-                      <input type="text" id="set-owner" value="${esc(s.ownerName)}" />
+                      <label>اسم صاحب الشغل (بيظهر في كل التطبيق)</label>
+                      <input type="text" id="set-owner" value="${esc(s.ownerName)}" placeholder="${esc(DEFAULT_OWNER_LABEL)}" />
                     </div>
                     <div class="form-group">
                       <label>رقم هاتف الشركة / الواتساب</label>
@@ -925,7 +960,7 @@
                     <input type="file" id="btn-backup-import" accept=".json,application/json" style="display:none;" />
                   </label>
                   <hr style="border:none; border-top:1px solid var(--border); margin:8px 0;" />
-                  <button class="btn btn-danger-outline" id="btn-clear-all">مسح كل البيانات التجريبية والبدء من الصفر</button>
+                  <button class="btn btn-danger-outline" id="btn-clear-all">حذف البيانات التجريبية فقط (بياناتك الحقيقية تفضل)</button>
                 </div>
               </div>
             </div>
@@ -933,6 +968,8 @@
         `;
 
         if (typeof currentUserIsOwner !== 'undefined' && currentUserIsOwner) renderAccessCard(el);
+        if (typeof currentUserIsOwner !== 'undefined' && currentUserIsOwner) renderWorkspaceCard(el);
+        if (typeof currentUserIsOwner !== 'undefined' && currentUserIsOwner) renderCompaniesCard(el);
 
         document.getElementById('set-logo-file').addEventListener('change', e => {
           const file = e.target.files[0];
@@ -1082,17 +1119,7 @@
           reader.readAsText(file);
         });
 
-        document.getElementById('btn-clear-all').addEventListener('click', () => {
-          askConfirm('البدء من الصفر', 'سيتم مسح جميع الحجوزات والتوريدات التجريبية مع الإبقاء على بيانات شركتك واللوجو. متابعة؟', async () => {
-            state.bookings = [];
-            state.settlements = [];
-            state.payouts = [];
-            state.extraCustomers = [];
-            await saveState();
-            showToast('تم تفريغ البيانات للبدء من الصفر');
-            render();
-          });
-        });
+        document.getElementById('btn-clear-all').addEventListener('click', confirmRemoveDemo);
       }
 
       // --- Modal Handlers ---
@@ -1108,11 +1135,11 @@
           : `<option value="">-- أضف فندقاً أولاً من تبويب الفنادق --</option>`;
 
         const supSel = document.getElementById('b-supplier');
-        supSel.innerHTML = state.suppliers.map(s => `<option value="${s.id}">${esc(s.name)}</option>`).join('');
+        supSel.innerHTML = state.suppliers.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
 
         const repSel = document.getElementById('b-seller');
-        repSel.innerHTML = `<option value="owner">تيمو / صاحب الشغل (العمولة كاملة 100%)</option>` +
-          state.salesReps.map(r => `<option value="${r.id}">${esc(r.name)} (سيلز - ${r.rate}%)</option>`).join('');
+        repSel.innerHTML = `<option value="owner">${esc(ownerLabel())} / صاحب الشغل (العمولة كاملة 100%)</option>` +
+          state.salesReps.map(r => `<option value="${esc(r.id)}">${esc(r.name)} (سيلز - ${r.rate}%)</option>`).join('');
       }
 
       function updateBookingCalcPreview() {
@@ -1269,7 +1296,7 @@
         const payments = b.payments || [];
 
         const logoHtml = s.logoDataUrl
-          ? `<img class="inv-logo" src="${s.logoDataUrl}" alt="شعار الشركة" />`
+          ? `<img class="inv-logo" src="${esc(safeImgSrc(s.logoDataUrl))}" alt="شعار الشركة" />`
           : `<div class="inv-logo" style="display:flex;align-items:center;justify-content:center;font-weight:800;font-size:22px;color:var(--primary);">${esc((s.companyName || 'م').charAt(0))}</div>`;
 
         document.getElementById('print-area').innerHTML = `
@@ -1307,7 +1334,7 @@
                 ${payments.length ? payments.map(p => `
                   <tr>
                     <td>${esc(p.date)}</td>
-                    <td>${esc((PAYMENT_METHODS[p.method] || {}).label || p.method)}</td>
+                    <td>${esc(paymentMethodLabel(p.method))}</td>
                     <td><strong>${fmtMoney(p.amount)}</strong></td>
                     <td>${esc(p.note || '-')}</td>
                   </tr>
@@ -1364,7 +1391,7 @@
               ${payments.map(p => `
                 <tr>
                   <td>${esc(p.date)}</td>
-                  <td>${esc((PAYMENT_METHODS[p.method] || {}).label || p.method)}</td>
+                  <td>${esc(paymentMethodLabel(p.method))}</td>
                   <td><strong>${fmtMoney(p.amount)}</strong></td>
                   <td>${esc(p.note || '-')}</td>
                   <td><button class="btn btn-danger-outline btn-xs act-del-pay" data-pid="${esc(p.id)}">حذف</button></td>
@@ -1387,11 +1414,11 @@
 
 
       // --- شاشة صلاحيات الدخول (تظهر للمالك فقط) ---
-      async function renderAccessCard(el) {
+      async function renderAccessCard(el, wid, titleText) {
         const card = document.createElement('div');
         card.className = 'card';
         card.innerHTML = `
-          <div class="card-header"><div class="card-title">صلاحيات الدخول (للمالك فقط)</div></div>
+          <div class="card-header"><div class="card-title">${esc(titleText || 'صلاحيات الدخول لهذه الشركة (للمالك فقط)')}</div></div>
           <div class="card-body">
             <p style="font-size:12px; color:var(--text-muted); margin-bottom:12px; line-height:1.7;">
               المالك: <strong dir="ltr">${esc(OWNER_EMAIL)}</strong> (ثابت). أضف هنا إيميلات Google اللي مسموح لها تفتح التطبيق وتعدّل فيه. الإيميل لازم يكون حساب Google فعلي.
@@ -1427,7 +1454,7 @@
             const email = btn.dataset.email;
             askConfirm('حذف صلاحية', 'هل تريد منع ' + email + ' من دخول التطبيق؟', async () => {
               try {
-                list = await saveAllowedEmails(list.filter(x => x !== email));
+                list = await saveAllowedEmails(list.filter(x => x !== email), wid);
                 showToast('تم حذف الصلاحية');
               } catch (err) {
                 showToast('تعذر الحفظ، تأكد من الاتصال بالإنترنت وقواعد Firestore', 'error');
@@ -1438,7 +1465,7 @@
         }
 
         try {
-          list = await loadAllowedEmails();
+          list = await loadAllowedEmails(wid);
           loaded = true;
           draw();
         } catch (err) {
@@ -1454,12 +1481,136 @@
           if (!loaded) { showToast('استنى لما القائمة تتحمّل', 'error'); return; }
           if (list.includes(email)) { showToast('الإيميل موجود بالفعل', 'error'); return; }
           try {
-            list = await saveAllowedEmails([...list, email]);
+            list = await saveAllowedEmails([...list, email], wid);
             input.value = '';
             showToast('تمت إضافة الإيميل');
           } catch (err) {
             showToast('تعذر الحفظ، تأكد من الاتصال بالإنترنت وقواعد Firestore', 'error');
           }
           draw();
+        });
+      }
+
+      // --- مساحة العمل والنسخ (للمالك فقط) ---
+      async function renderWorkspaceCard(el) {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = `
+          <div class="card-header"><div class="card-title">مساحة العمل والنسخ (للمالك فقط)</div></div>
+          <div class="card-body">
+            <div id="ws-info" style="font-size:13px; line-height:1.9;">جاري التحميل...</div>
+            <div style="margin-top:12px; display:flex; gap:8px; flex-wrap:wrap;">
+              <button class="btn btn-primary" id="ws-backup">تنزيل نسخة كاملة من السحابة</button>
+            </div>
+            <p style="font-size:12px; color:var(--text-muted); margin-top:14px; line-height:1.8;">
+              <strong>خيار التوسّع:</strong> بيانات كل شركة محفوظة في مساحة عمل مستقلة (<span dir="ltr">workspaces/{id}</span>) بقواعد وصلاحيات خاصة بيها. شركتك الحالية في المساحة <span dir="ltr">${esc(WORKSPACE_ID)}</span> وبياناتها مش هتتأثر لو أضفت شركات تانية لاحقاً؛ الإضافة بتكون مساحة جديدة بجانبها، مش تعديل عليها.
+              ننصح بتفعيل النسخ الاحتياطي المجدول (أو Point-in-time recovery) لقاعدة Firestore من لوحة Firebase.
+            </p>
+          </div>
+        `;
+        el.appendChild(card);
+        const infoEl = card.querySelector('#ws-info');
+        try {
+          const i = await loadWorkspaceInfo();
+          const counts = {
+            bookings: (state.bookings || []).length, suppliers: (state.suppliers || []).length,
+            salesReps: (state.salesReps || []).length, hotels: (state.hotels || []).length
+          };
+          infoEl.innerHTML = `
+            <div>معرّف المساحة: <strong dir="ltr">${esc(i.workspaceId)}</strong></div>
+            <div>نظام التخزين: <strong>${i.schemaVersion ? 'v' + esc(String(i.schemaVersion)) + ' (وثيقة لكل سجل)' : 'لم يتم الترحيل بعد'}</strong>${i.migratedAt ? ' · ترحيل بتاريخ ' + esc(new Date(i.migratedAt).toLocaleDateString('ar-EG')) : ''}</div>
+            <div>النسخة القديمة (احتياطي): <strong>${i.legacyBackupExists ? 'محفوظة كما هي' : 'غير موجودة'}</strong></div>
+            <div>على هذا الجهاز: ${counts.bookings} حجز · ${counts.suppliers} متعاقد · ${counts.salesReps} سيلز · ${counts.hotels} فندق</div>`;
+        } catch (e) {
+          infoEl.textContent = 'تعذر تحميل المعلومات (تأكد من الإنترنت ومن نشر قواعد Firestore)';
+        }
+        card.querySelector('#ws-backup').addEventListener('click', async () => {
+          try {
+            const data = await exportCloudBackup();
+            const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(blob);
+            a.download = `masayef_cloud_backup_${todayISO()}.json`;
+            a.click();
+            showToast('تم تنزيل نسخة السحابة الكاملة');
+          } catch (e) {
+            showToast('تعذر تنزيل النسخة، تأكد من الاتصال', 'error');
+          }
+        });
+      }
+
+      // --- الشركات (للمالك فقط): إنشاء شركة بمساحة منفصلة، وفتحها، وإدارة إيميلات مديرها ---
+      async function renderCompaniesCard(el) {
+        const card = document.createElement('div');
+        card.className = 'card';
+        card.innerHTML = `
+          <div class="card-header"><div class="card-title">الشركات (للمالك فقط)</div></div>
+          <div class="card-body">
+            <p style="font-size:12px; color:var(--text-muted); margin-bottom:12px; line-height:1.8;">
+              كل شركة ليها مساحة بيانات منفصلة تماماً وإيميلات مديرها الخاصة بيها. المدير بيشوف شركته بس. حالياً مفتوح عندك: <strong>${esc(state.settings.companyName || WORKSPACE_ID)}</strong>.
+            </p>
+            <div id="co-list" style="font-size:13px;">جاري التحميل...</div>
+            <hr style="margin:16px 0; border:none; border-top:1px solid var(--border, #ddd);" />
+            <form id="co-form" style="display:flex; gap:8px; flex-wrap:wrap; align-items:flex-start;">
+              <input type="text" id="co-name" placeholder="اسم الشركة الجديدة" required style="flex:1; min-width:180px;" />
+              <input type="text" id="co-emails" dir="ltr" placeholder="إيميل المدير (أو أكتر، مفصولين بفاصلة)" style="flex:2; min-width:240px;" />
+              <button type="submit" class="btn btn-primary">إنشاء شركة جديدة</button>
+            </form>
+          </div>
+        `;
+        el.appendChild(card);
+        const listEl = card.querySelector('#co-list');
+
+        async function draw() {
+          let items = [];
+          try { items = await listWorkspaces(); }
+          catch (e) { listEl.innerHTML = '<div class="empty-state">تعذر تحميل الشركات (تأكد من الإنترنت ومن نشر قواعد Firestore)</div>'; return; }
+          listEl.innerHTML = `
+            <table>
+              <thead><tr><th>الشركة</th><th>المديرين</th><th>إجراء</th></tr></thead>
+              <tbody>
+                ${items.map(c => `
+                  <tr>
+                    <td>${esc(c.name)}${c.id === WORKSPACE_ID ? ' <span class="badge">مفتوحة الآن</span>' : ''}</td>
+                    <td dir="ltr" style="text-align:right;">${c.members.length ? c.members.map(esc).join('<br>') : '—'}</td>
+                    <td>
+                      ${c.id === WORKSPACE_ID ? '' : `<button class="btn btn-primary btn-xs act-open-co" data-id="${esc(c.id)}">فتح</button>`}
+                      <button class="btn btn-secondary btn-xs act-emails-co" data-id="${esc(c.id)}" data-name="${esc(c.name)}">الإيميلات</button>
+                    </td>
+                  </tr>`).join('')}
+              </tbody>
+            </table>
+            <div id="co-emails-host"></div>`;
+          listEl.querySelectorAll('.act-open-co').forEach(btn => btn.addEventListener('click', () => {
+            askConfirm('فتح شركة', 'سيتم فتح الشركة المختارة (بياناتها من السحابة). تأكد إنك متصل بالإنترنت وإن تعديلاتك الأخيرة اتحفظت. متابعة؟', async () => {
+              await switchWorkspace(btn.dataset.id);
+            });
+          }));
+          listEl.querySelectorAll('.act-emails-co').forEach(btn => btn.addEventListener('click', async () => {
+            const host = listEl.querySelector('#co-emails-host');
+            host.innerHTML = '';
+            await renderAccessCard(host, btn.dataset.id, 'إيميلات مدير شركة: ' + btn.dataset.name);
+            const rendered = host.lastElementChild;
+            if (rendered && rendered.scrollIntoView) rendered.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          }));
+        }
+        draw();
+
+        card.querySelector('#co-form').addEventListener('submit', async (e) => {
+          e.preventDefault();
+          const name = card.querySelector('#co-name').value.trim();
+          const emails = card.querySelector('#co-emails').value.split(/[,;\s]+/).map(normEmail).filter(Boolean);
+          if (!name) { showToast('اكتب اسم الشركة', 'error'); return; }
+          if (emails.some(x => !isValidEmail(x))) { showToast('فيه إيميل غير صالح', 'error'); return; }
+          if (emails.includes(OWNER_EMAIL)) { showToast('إيميلك أنت (المالك) له صلاحية على كل الشركات تلقائياً، شيله من القائمة', 'error'); return; }
+          try {
+            const c = await createWorkspace(name, emails);
+            card.querySelector('#co-name').value = '';
+            card.querySelector('#co-emails').value = '';
+            showToast('تم إنشاء الشركة "' + c.name + '". تقدر تفتحها من القائمة.');
+            draw();
+          } catch (err) {
+            showToast('تعذر إنشاء الشركة، تأكد من الاتصال ومن نشر قواعد Firestore', 'error');
+          }
         });
       }
